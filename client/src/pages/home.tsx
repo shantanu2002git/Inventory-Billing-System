@@ -18,14 +18,16 @@ import {
   SelectTrigger, 
   SelectValue 
 } from "@/components/ui/select";
-import { Search, Plus, ArrowUpDown, TrendingUp, AlertTriangle, DollarSign } from "lucide-react";
+import { Search, Plus, ArrowUpDown, TrendingUp, AlertTriangle } from "lucide-react";
 import { Link } from "wouter";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function Home() {
   const { items, transactions } = useStore();
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc" | null>(null);
+  const [fromDate, setFromDate] = useState<string>("");
+  const [toDate, setToDate] = useState<string>("");
 
   const filteredItems = items
     .filter((item) => 
@@ -41,7 +43,15 @@ export default function Home() {
   
   const mostSellingData = useMemo(() => {
     const salesMap: Record<string, number> = {};
-    transactions.forEach(t => {
+    const from = fromDate ? new Date(fromDate) : null;
+    const to = toDate ? new Date(toDate) : null;
+    if (to) {
+      to.setHours(23, 59, 59, 999);
+    }
+    transactions.forEach((t) => {
+      const txDate = new Date(t.date);
+      if (from && txDate < from) return;
+      if (to && txDate > to) return;
       t.items.forEach(item => {
         salesMap[item.name] = (salesMap[item.name] || 0) + item.quantity;
       });
@@ -50,7 +60,12 @@ export default function Home() {
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
-  }, [transactions]);
+  }, [transactions, fromDate, toDate]);
+
+  const totalMostSold = useMemo(
+    () => mostSellingData.reduce((sum, item) => sum + item.value, 0),
+    [mostSellingData],
+  );
 
   const revenueData = useMemo(() => {
     const dailyRev: Record<string, number> = {};
@@ -67,41 +82,104 @@ export default function Home() {
         {/* Analytics Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card className="lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-col gap-4 pb-2">
               <CardTitle className="text-lg font-bold flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-primary" />
                 Most Selling Items
               </CardTitle>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-muted-foreground">From</span>
+                  <Input
+                    type="date"
+                    value={fromDate}
+                    onChange={(e) => setFromDate(e.target.value)}
+                    className="w-[170px]"
+                  />
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-muted-foreground">To</span>
+                  <Input
+                    type="date"
+                    value={toDate}
+                    onChange={(e) => setToDate(e.target.value)}
+                    className="w-[170px]"
+                  />
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="h-[200px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={mostSellingData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                    <Tooltip 
-                      cursor={{fill: 'transparent'}}
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
+              <div className="h-[240px] w-full">
+                {mostSellingData.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-muted-foreground">
+                    No sales in this date range.
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={mostSellingData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={55}
+                        outerRadius={90}
+                        paddingAngle={2}
+                      >
+                        {mostSellingData.map((entry, index) => {
+                          const ratio =
+                            mostSellingData.length <= 1
+                              ? 0
+                              : index / (mostSellingData.length - 1);
+                          const lightness = 32 + ratio * 36; // deep green -> yellow -> red
                           return (
-                            <div className="bg-popover border p-2 rounded-md shadow-md text-sm">
-                              <p className="font-bold">{payload[0].payload.name}</p>
-                              <p className="text-primary">{payload[0].value} Units Sold</p>
-                            </div>
+                            <Cell
+                              key={`cell-${index}`}
+                              fill={`hsl(${120 - ratio * 120} 70% ${lightness}%)`}
+                            />
                           );
-                        }
-                        return null;
-                      }}
-                    />
-                    <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                      {mostSellingData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={`hsl(var(--primary) / ${1 - index * 0.15})`} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                        })}
+                      </Pie>
+                      <Tooltip
+                        content={({ active, payload }) => {
+                          if (active && payload && payload.length) {
+                            const p = payload[0];
+                            const value = p.value as number;
+                            const pct = totalMostSold
+                              ? Math.round((value / totalMostSold) * 100)
+                              : 0;
+                            return (
+                              <div className="bg-popover border p-2 rounded-md shadow-md text-sm">
+                                <p className="font-bold">{p.name}</p>
+                                <p className="text-primary">
+                                  {value} sold • {pct}%
+                                </p>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                )}
               </div>
+              {/* {mostSellingData.length > 0 && (
+                <div className="mt-4 space-y-2 text-sm">
+                  {mostSellingData.map((item, idx) => {
+                    const pct = totalMostSold
+                      ? Math.round((item.value / totalMostSold) * 100)
+                      : 0;
+                    return (
+                      <div key={idx} className="flex items-center justify-between">
+                        <span className="truncate">{item.name}</span>
+                        <span className="text-muted-foreground">
+                          {item.value} sold • {pct}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )} */}
             </CardContent>
           </Card>
 
@@ -126,7 +204,12 @@ export default function Home() {
                   <p className="text-sm text-muted-foreground text-center py-4">All stock levels healthy.</p>
                 )}
                 <Link href="/transactions">
-                  <Button variant="ghost" className="w-full text-xs mt-2" size="sm">View Inventory Details</Button>
+                {/*  <Button className="gap-2 shadow-lg hover:shadow-xl transition-all"> */}
+                  <Button
+  variant="ghost"
+  size="sm"
+  className="w-full mt-2 text-xs bg-red-600 text-white hover:bg-red-500 shadow-lg hover:shadow-xl transition-all"
+>View Inventory Details</Button>
                 </Link>
               </div>
             </CardContent>
@@ -200,37 +283,69 @@ export default function Home() {
                   />
                 </div>
               )}
-              <CardHeader className="pb-2">
-                <div className="flex justify-between items-start">
-                  <Badge variant={item.quantity > 0 ? "outline" : "destructive"} className="mb-2">
-                    {item.quantity > 0 ? `${item.quantity} in stock` : "Out of Stock"}
-                  </Badge>
-                  {item.discount && (
-                    <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
-                      -{item.discount}%
-                    </Badge>
-                  )}
-                </div>
-                <CardTitle className="line-clamp-1 text-lg">{item.name}</CardTitle>
-                <div className="text-sm text-muted-foreground flex gap-2">
-                  <span>{item.company}</span>
-                  {item.color && (
-                    <>
-                      <span>•</span>
-                      <span>{item.color}</span>
-                    </>
-                  )}
-                </div>
-              </CardHeader>
+             <CardHeader className="pb-2">
+  <div className="flex justify-between items-start gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant={item.quantity > 0 ? "outline" : "destructive"}>
+        {item.quantity > 0 ? `${item.quantity} in stock` : "Out of Stock"}
+      </Badge>
+
+      {item.warranty && (
+        // <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
+        //   🛡 Product Warranty: {item.warranty}
+        // </Badge>
+        <Badge
+  className={
+    item.warranty
+      ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+      : "bg-gray-100 text-gray-600 dark:bg-gray-900/30 dark:text-gray-400"
+  }
+>
+  🛡 {item.warranty ? `Warranty: ${item.warranty}` : "No Warranty"}
+</Badge>
+
+      )}
+    </div>
+
+    <Badge
+  variant="secondary"
+  className={
+    item.discount
+      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+      : "bg-gray-100 text-gray-600 dark:bg-gray-900/30 dark:text-gray-400"
+  }
+>
+  {item.discount ? `-${item.discount}%` : "No Discount"}
+</Badge>
+
+  </div>
+
+  <CardTitle className="line-clamp-1 text-lg">
+    {item.name}
+  </CardTitle>
+
+  <div className="text-sm text-muted-foreground flex gap-2">
+    <span>{item.company}</span>
+    {item.color && (
+      <>
+        <span>•</span>
+        <span>{item.color}</span>
+      </>
+    )}
+  </div>
+</CardHeader>
+
               <CardContent>
                 <div className="text-2xl font-bold text-primary">
-                  ${item.price.toLocaleString()}
+                  ₹{item.price.toLocaleString()}
                 </div>
               </CardContent>
               <CardFooter className="pt-0">
-                <Button variant="secondary" className="w-full opacity-0 group-hover:opacity-100 transition-opacity">
-                  Edit Details
-                </Button>
+                <Link href={`/add?edit=${item.id}`}>
+                  <Button variant="secondary" className="w-full opacity-0 group-hover:opacity-100 transition-opacity">
+                    Edit Details
+                  </Button>
+                </Link>
               </CardFooter>
             </Card>
           ))}

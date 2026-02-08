@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+﻿import { useState } from "react";
 import Layout from "@/components/layout";
 import { useStore, Item, TransactionItem } from "@/lib/store";
 import { Input } from "@/components/ui/input";
@@ -23,14 +23,28 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 export default function Billing() {
   const { items, addTransaction } = useStore();
   const { toast } = useToast();
+
+  const shopDetails = {
+    name: "Star Line Inventory System",
+    address: "DASAGRAM, DASAGRAM, WEST BENGAL",
+    phone: "+91 98765 43210",
+    email: "support@starline.example",
+  };
   
   // Customer Details
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
   
   // Cart
   const [cart, setCart] = useState<TransactionItem[]>([]);
@@ -54,7 +68,18 @@ export default function Billing() {
       }
       setCart(cart.map(i => i.itemId === item.id ? { ...i, quantity: i.quantity + 1, total: (i.quantity + 1) * i.price } : i));
     } else {
-      setCart([...cart, { itemId: item.id, name: item.name, price: item.price, quantity: 1, total: item.price }]);
+      setCart([
+        ...cart,
+        {
+          itemId: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: 1,
+          total: item.price,
+          warranty: item.warranty,
+          includeWarranty: Boolean(item.warranty),
+        },
+      ]);
     }
     setOpen(false);
   };
@@ -97,6 +122,8 @@ export default function Billing() {
     addTransaction({
       customerName,
       phone,
+      address,
+      payments: paid > 0 ? [{ amount: paid, date: new Date().toISOString() }] : [],
       items: cart,
       subtotal,
       discount,
@@ -112,16 +139,36 @@ export default function Billing() {
     });
 
     if (shouldPrint) {
-      setTimeout(() => window.print(), 100);
+      setTimeout(() => {
+        window.print();
+        setCustomerName("");
+        setPhone("");
+        setAddress("");
+        setCart([]);
+        setDiscount(0);
+        setPaidAmount("");
+      }, 100);
+      return;
     }
 
     // Reset
     setCustomerName("");
     setPhone("");
+    setAddress("");
     setCart([]);
     setDiscount(0);
     setPaidAmount("");
   };
+  const updateWarranty = (itemId: string, includeWarranty: boolean) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.itemId === itemId
+          ? { ...item, includeWarranty }
+          : item
+      )
+    );
+  };
+
 
   return (
     <div className="space-y-6">
@@ -140,7 +187,7 @@ export default function Billing() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Col: Customer & Item Selection */}
-          <div className="lg:col-span-2 space-y-6 no-print">
+          <div className="lg:col-span-2 space-y-6 no-print pt-3">
             {/* Customer Details */}
             <Card>
               <CardHeader>
@@ -161,6 +208,14 @@ export default function Billing() {
                     placeholder="Enter phone" 
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2 md:col-span-2">
+                  <Label>Customer Address</Label>
+                  <Input
+                    placeholder="Enter address"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
                   />
                 </div>
               </CardContent>
@@ -193,7 +248,7 @@ export default function Billing() {
                             >
                               <div className="flex justify-between w-full">
                                 <span>{item.name}</span>
-                                <span className="text-muted-foreground">${item.price}</span>
+                                <span className="text-muted-foreground">₹{item.price}</span>
                               </div>
                             </CommandItem>
                           ))}
@@ -205,52 +260,105 @@ export default function Billing() {
               </CardHeader>
               <CardContent>
                 <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Item</TableHead>
-                      <TableHead className="w-[100px]">Qty</TableHead>
-                      <TableHead className="text-right">Price</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                      <TableHead className="w-[50px]"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {cart.map((item) => (
-                      <TableRow key={item.itemId}>
-                        <TableCell className="font-medium">{item.name}</TableCell>
-                        <TableCell>
-                          <Input 
-                            type="number" 
-                            min="1"
-                            value={item.quantity}
-                            onChange={(e) => updateQuantity(item.itemId, parseInt(e.target.value))}
-                            className="h-8 w-20"
-                          />
-                        </TableCell>
-                        <TableCell className="text-right">${item.price}</TableCell>
-                        <TableCell className="text-right">${item.total.toLocaleString()}</TableCell>
-                        <TableCell>
-                          <Button variant="ghost" size="icon" onClick={() => removeFromCart(item.itemId)}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {cart.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
-                          No items added yet.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
+                 <TableHeader>
+  <TableRow>
+    <TableHead>Item</TableHead>
+    <TableHead className="w-[100px]">Qty</TableHead>
+    <TableHead>Warranty</TableHead>
+    <TableHead className="text-right">Price</TableHead>
+    <TableHead className="text-right">Total</TableHead>
+    <TableHead className="w-[50px]"></TableHead>
+  </TableRow>
+</TableHeader>
+<TableBody>
+  {cart.map((item) => (
+    <TableRow key={item.itemId}>
+      <TableCell className="font-medium">{item.name}</TableCell>
+
+      {/* Quantity */}
+      <TableCell>
+        <Input
+          type="number"
+          min="1"
+          value={item.quantity}
+          onChange={(e) =>
+            updateQuantity(item.itemId, parseInt(e.target.value))
+          }
+          className="h-8 w-20"
+        />
+      </TableCell>
+
+      {/* Warranty Column */}
+      <TableCell>
+        <div className="flex items-center gap-2">
+          <span className="text-sm">
+            {item.warranty ?? "No Warranty"}
+          </span>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div>
+                <Checkbox
+                  checked={Boolean(item.includeWarranty)}
+                  disabled={!item.warranty}
+                  onCheckedChange={(checked) =>
+                    updateWarranty(item.itemId, checked === true)
+                  }
+                />
+              </div>
+            </TooltipTrigger>
+
+            {!item.warranty && (
+              <TooltipContent>
+                <p>This item has no warranty</p>
+              </TooltipContent>
+            )}
+          </Tooltip>
+        </div>
+      </TableCell>
+
+      {/* Price */}
+      <TableCell className="text-right">
+        ₹{item.price}
+      </TableCell>
+
+      {/* Total */}
+      <TableCell className="text-right">
+        ₹{item.total.toLocaleString()}
+      </TableCell>
+
+      {/* Remove */}
+      <TableCell>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => removeFromCart(item.itemId)}
+        >
+          <Trash2 className="h-4 w-4 text-destructive" />
+        </Button>
+      </TableCell>
+    </TableRow>
+  ))}
+
+  {cart.length === 0 && (
+    <TableRow>
+      <TableCell
+        colSpan={6}
+        className="text-center h-24 text-muted-foreground"
+      >
+        No items added yet.
+      </TableCell>
+    </TableRow>
+  )}
+</TableBody>
+
                 </Table>
               </CardContent>
             </Card>
           </div>
 
           {/* Right Col: Summary & Calculations */}
-          <div className="lg:col-span-1 space-y-6 no-print">
+          <div className="lg:col-span-1 space-y-6 no-print pt-3">
             <Card className="bg-muted/30">
               <CardHeader>
                 <CardTitle>Payment Summary</CardTitle>
@@ -258,11 +366,11 @@ export default function Billing() {
               <CardContent className="space-y-4">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span>${subtotal.toLocaleString()}</span>
+                  <span>₹{subtotal.toLocaleString()}</span>
                 </div>
                 
                 <div className="space-y-2">
-                  <Label>Discount ($)</Label>
+                  <Label>Discount (INR)</Label>
                   <Input 
                     type="number" 
                     min="0"
@@ -275,11 +383,11 @@ export default function Billing() {
                 
                 <div className="flex justify-between font-bold text-lg">
                   <span>Total</span>
-                  <span>${finalPrice.toLocaleString()}</span>
+                  <span>₹{finalPrice.toLocaleString()}</span>
                 </div>
 
                 <div className="space-y-2 pt-4">
-                  <Label>Amount Paid ($)</Label>
+                  <Label>Amount Paid (INR)</Label>
                   <Input 
                     type="number" 
                     min="0"
@@ -296,15 +404,15 @@ export default function Billing() {
                   <span className={cn(
                     due > 0 ? "text-destructive" : "text-emerald-600"
                   )}>
-                    ${due.toLocaleString()}
+                    ₹{due.toLocaleString()}
                   </span>
                 </div>
               </CardContent>
-              <CardFooter>
+              {/* <CardFooter>
                 <Button className="w-full" size="lg" onClick={() => handleSave(false)}>
                   Process Transaction
                 </Button>
-              </CardFooter>
+              </CardFooter> */}
             </Card>
           </div>
         </div>
@@ -314,7 +422,9 @@ export default function Billing() {
       <div className="print-only hidden p-8 bg-white text-black">
         <div className="text-center mb-8 border-b-2 border-black pb-4">
           <h1 className="text-3xl font-bold uppercase tracking-[0.2em]">Invoice</h1>
-          <p className="text-sm text-gray-500 mt-1">Nexus POS Inventory System</p>
+          <p className="text-sm text-gray-500 mt-1">{shopDetails.name}</p>
+          <p className="text-xs text-gray-500 mt-1">{shopDetails.address}</p>
+          <p className="text-xs text-gray-500">{shopDetails.phone} • {shopDetails.email}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-8 mb-8">
@@ -323,6 +433,7 @@ export default function Billing() {
             <div className="space-y-1">
               <p className="text-xl font-bold">{customerName || "Walk-in Customer"}</p>
               <p className="text-gray-600">{phone || "No phone provided"}</p>
+              <p className="text-gray-600">{address || "No address provided"}</p>
             </div>
           </div>
           <div className="text-right">
@@ -339,6 +450,7 @@ export default function Billing() {
             <tr className="border-b-2 border-black">
               <th className="text-left py-3 uppercase text-xs tracking-wider">Item Description</th>
               <th className="text-right py-3 uppercase text-xs tracking-wider">Qty</th>
+              <th className="text-left py-3 uppercase text-xs tracking-wider">Warranty</th>
               <th className="text-right py-3 uppercase text-xs tracking-wider">Unit Price</th>
               <th className="text-right py-3 uppercase text-xs tracking-wider">Line Total</th>
             </tr>
@@ -348,8 +460,11 @@ export default function Billing() {
               <tr key={item.itemId} className="border-b border-gray-100">
                 <td className="py-4 font-medium">{item.name}</td>
                 <td className="text-right py-4">{item.quantity}</td>
-                <td className="text-right py-4">${item.price.toLocaleString()}</td>
-                <td className="text-right py-4 font-bold">${item.total.toLocaleString()}</td>
+                <td className="py-4">
+                  {item.includeWarranty ? (item.warranty || "—") : "—"}
+                </td>
+                <td className="text-right py-4">₹{item.price.toLocaleString()}</td>
+                <td className="text-right py-4 font-bold">₹{item.total.toLocaleString()}</td>
               </tr>
             ))}
           </tbody>
@@ -359,25 +474,25 @@ export default function Billing() {
           <div className="w-1/2 space-y-2">
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span>${subtotal.toLocaleString()}</span>
+              <span>₹{subtotal.toLocaleString()}</span>
             </div>
             {discount > 0 && (
               <div className="flex justify-between">
                 <span>Discount:</span>
-                <span>-${discount.toLocaleString()}</span>
+                <span>-₹{discount.toLocaleString()}</span>
               </div>
             )}
             <div className="flex justify-between font-bold text-xl border-t border-black pt-2">
               <span>Total:</span>
-              <span>${finalPrice.toLocaleString()}</span>
+              <span>₹{finalPrice.toLocaleString()}</span>
             </div>
             <div className="flex justify-between pt-4">
               <span>Paid:</span>
-              <span>${paid.toLocaleString()}</span>
+              <span>₹{paid.toLocaleString()}</span>
             </div>
             <div className="flex justify-between">
               <span>Due:</span>
-              <span>${due.toLocaleString()}</span>
+              <span>₹{due.toLocaleString()}</span>
             </div>
           </div>
         </div>
@@ -389,3 +504,5 @@ export default function Billing() {
     </div>
   );
 }
+
+

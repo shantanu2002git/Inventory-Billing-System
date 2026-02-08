@@ -25,7 +25,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="space-y-4 py-4">
       <div className="px-3 py-2">
         <h2 className="mb-2 px-4 text-lg font-semibold tracking-tight text-foreground/90">
-          Nexus POS
+         Star Line
         </h2>
         <div className="space-y-1">
           {NAVIGATION.map((item) => {
@@ -68,7 +68,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <NavContent />
           </SheetContent>
         </Sheet>
-        <span className="font-semibold ml-4">Nexus POS</span>
+        <span className="font-semibold ml-4">Star Line</span>
       </div>
 
       {/* Main Content */}
