@@ -10,6 +10,7 @@ export interface Item {
   color?: string;
   company?: string;
   discount?: number;
+  imageUrl?: string;
 }
 
 export interface TransactionItem {
@@ -41,15 +42,16 @@ interface StoreState {
   // Actions
   addItem: (item: Omit<Item, 'id'>) => void;
   updateItemQuantity: (id: string, delta: number) => void;
+  updateTransaction: (id: string, updates: Partial<Transaction>) => void;
   addTransaction: (transaction: Omit<Transaction, 'id' | 'date'>) => void;
 }
 
 // Initial Mock Data
 const INITIAL_ITEMS: Item[] = [
-  { id: '1', name: 'iPhone 15 Pro', price: 999, quantity: 15, color: 'Titanium', company: 'Apple' },
-  { id: '2', name: 'Samsung S24', price: 899, quantity: 8, color: 'Black', company: 'Samsung' },
-  { id: '3', name: 'MacBook Air', price: 1199, quantity: 5, color: 'Silver', company: 'Apple' },
-  { id: '4', name: 'Sony WH-1000XM5', price: 349, quantity: 20, color: 'Black', company: 'Sony' },
+  { id: '1', name: 'iPhone 15 Pro', price: 999, quantity: 15, color: 'Titanium', company: 'Apple', imageUrl: 'https://images.unsplash.com/photo-1696446701796-da61225697cc?w=400&q=80' },
+  { id: '2', name: 'Samsung S24', price: 899, quantity: 2, color: 'Black', company: 'Samsung', imageUrl: 'https://images.unsplash.com/photo-1610945265064-0e34e5519bbf?w=400&q=80' },
+  { id: '3', name: 'MacBook Air', price: 1199, quantity: 1, color: 'Silver', company: 'Apple', imageUrl: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400&q=80' },
+  { id: '4', name: 'Sony WH-1000XM5', price: 349, quantity: 20, color: 'Black', company: 'Sony', imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80' },
 ];
 
 export const useStore = create<StoreState>()(
@@ -66,6 +68,10 @@ export const useStore = create<StoreState>()(
         items: state.items.map(item => 
           item.id === id ? { ...item, quantity: item.quantity + delta } : item
         )
+      })),
+
+      updateTransaction: (id, updates) => set((state) => ({
+        transactions: state.transactions.map(t => t.id === id ? { ...t, ...updates } : t)
       })),
 
       addTransaction: (newTransaction) => set((state) => {

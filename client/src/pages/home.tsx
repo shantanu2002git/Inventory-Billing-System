@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Layout from "@/components/layout";
 import { useStore } from "@/lib/store";
 import { Input } from "@/components/ui/input";
@@ -18,11 +18,12 @@ import {
   SelectTrigger, 
   SelectValue 
 } from "@/components/ui/select";
-import { Search, Plus, Filter, ArrowUpDown } from "lucide-react";
+import { Search, Plus, ArrowUpDown, TrendingUp, AlertTriangle, DollarSign } from "lucide-react";
 import { Link } from "wouter";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
 export default function Home() {
-  const { items } = useStore();
+  const { items, transactions } = useStore();
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc" | null>(null);
 
@@ -36,9 +37,102 @@ export default function Home() {
       return sortOrder === "asc" ? a.price - b.price : b.price - a.price;
     });
 
+  const lowStockItems = useMemo(() => items.filter(i => i.quantity <= 3), [items]);
+  
+  const mostSellingData = useMemo(() => {
+    const salesMap: Record<string, number> = {};
+    transactions.forEach(t => {
+      t.items.forEach(item => {
+        salesMap[item.name] = (salesMap[item.name] || 0) + item.quantity;
+      });
+    });
+    return Object.entries(salesMap)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5);
+  }, [transactions]);
+
+  const revenueData = useMemo(() => {
+    const dailyRev: Record<string, number> = {};
+    transactions.forEach(t => {
+      const date = new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      dailyRev[date] = (dailyRev[date] || 0) + t.paidAmount;
+    });
+    return Object.entries(dailyRev).map(([name, value]) => ({ name, value })).slice(-7);
+  }, [transactions]);
+
   return (
     <Layout>
       <div className="space-y-8">
+        {/* Analytics Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-lg font-bold flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-primary" />
+                Most Selling Items
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[200px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={mostSellingData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis fontSize={12} tickLine={false} axisLine={false} />
+                    <Tooltip 
+                      cursor={{fill: 'transparent'}}
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="bg-popover border p-2 rounded-md shadow-md text-sm">
+                              <p className="font-bold">{payload[0].payload.name}</p>
+                              <p className="text-primary">{payload[0].value} Units Sold</p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                      {mostSellingData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={`hsl(var(--primary) / ${1 - index * 0.15})`} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg font-bold flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-500" />
+                Stock Warnings
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {lowStockItems.slice(0, 4).map(item => (
+                  <div key={item.id} className="flex items-center justify-between text-sm">
+                    <span className="font-medium truncate mr-2">{item.name}</span>
+                    <Badge variant={item.quantity === 0 ? "destructive" : "secondary"} className="shrink-0">
+                      {item.quantity} left
+                    </Badge>
+                  </div>
+                ))}
+                {lowStockItems.length === 0 && (
+                  <p className="text-sm text-muted-foreground text-center py-4">All stock levels healthy.</p>
+                )}
+                <Link href="/transactions">
+                  <Button variant="ghost" className="w-full text-xs mt-2" size="sm">View Inventory Details</Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
@@ -96,7 +190,16 @@ export default function Home() {
         {/* Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filteredItems.map((item) => (
-            <Card key={item.id} className="group hover:border-primary/50 transition-colors duration-300">
+            <Card key={item.id} className="group hover:border-primary/50 transition-colors duration-300 overflow-hidden">
+              {item.imageUrl && (
+                <div className="aspect-square w-full overflow-hidden bg-muted">
+                  <img 
+                    src={item.imageUrl} 
+                    alt={item.name} 
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  />
+                </div>
+              )}
               <CardHeader className="pb-2">
                 <div className="flex justify-between items-start">
                   <Badge variant={item.quantity > 0 ? "outline" : "destructive"} className="mb-2">

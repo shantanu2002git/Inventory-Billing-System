@@ -312,41 +312,44 @@ export default function Billing() {
 
       {/* Printable Invoice (Hidden on Screen) */}
       <div className="print-only hidden p-8 bg-white text-black">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold uppercase tracking-widest">Invoice</h1>
-          <p className="text-sm text-gray-500 mt-1">Nexus POS System</p>
+        <div className="text-center mb-8 border-b-2 border-black pb-4">
+          <h1 className="text-3xl font-bold uppercase tracking-[0.2em]">Invoice</h1>
+          <p className="text-sm text-gray-500 mt-1">Nexus POS Inventory System</p>
         </div>
 
-        <div className="flex justify-between mb-8">
+        <div className="grid grid-cols-2 gap-8 mb-8">
           <div>
-            <p className="text-sm font-bold text-gray-500">Bill To:</p>
-            <p className="text-lg font-bold">{customerName || "Customer"}</p>
-            <p>{phone}</p>
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-tighter mb-2">Customer Details</p>
+            <div className="space-y-1">
+              <p className="text-xl font-bold">{customerName || "Walk-in Customer"}</p>
+              <p className="text-gray-600">{phone || "No phone provided"}</p>
+            </div>
           </div>
           <div className="text-right">
-            <p className="text-sm font-bold text-gray-500">Date:</p>
-            <p>{new Date().toLocaleDateString()}</p>
-            <p className="text-sm text-gray-500 mt-2">Invoice #</p>
-            <p className="font-mono">{Math.random().toString(36).substr(2, 6).toUpperCase()}</p>
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-tighter mb-2">Invoice Details</p>
+            <div className="space-y-1">
+              <p className="font-medium"><span className="text-gray-400">Date:</span> {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+              <p className="font-mono text-lg font-bold"><span className="text-gray-400">ID:</span> #{Math.random().toString(36).substr(2, 6).toUpperCase()}</p>
+            </div>
           </div>
         </div>
 
         <table className="w-full mb-8">
           <thead>
             <tr className="border-b-2 border-black">
-              <th className="text-left py-2">Item</th>
-              <th className="text-right py-2">Qty</th>
-              <th className="text-right py-2">Price</th>
-              <th className="text-right py-2">Total</th>
+              <th className="text-left py-3 uppercase text-xs tracking-wider">Item Description</th>
+              <th className="text-right py-3 uppercase text-xs tracking-wider">Qty</th>
+              <th className="text-right py-3 uppercase text-xs tracking-wider">Unit Price</th>
+              <th className="text-right py-3 uppercase text-xs tracking-wider">Line Total</th>
             </tr>
           </thead>
           <tbody>
             {cart.map((item) => (
-              <tr key={item.itemId} className="border-b border-gray-200">
-                <td className="py-2">{item.name}</td>
-                <td className="text-right py-2">{item.quantity}</td>
-                <td className="text-right py-2">${item.price}</td>
-                <td className="text-right py-2 font-bold">${item.total.toLocaleString()}</td>
+              <tr key={item.itemId} className="border-b border-gray-100">
+                <td className="py-4 font-medium">{item.name}</td>
+                <td className="text-right py-4">{item.quantity}</td>
+                <td className="text-right py-4">${item.price.toLocaleString()}</td>
+                <td className="text-right py-4 font-bold">${item.total.toLocaleString()}</td>
               </tr>
             ))}
           </tbody>

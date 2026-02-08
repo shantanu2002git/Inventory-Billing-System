@@ -27,6 +27,7 @@ const formSchema = z.object({
   color: z.string().optional(),
   company: z.string().optional(),
   discount: z.coerce.number().min(0).max(100).optional(),
+  imageUrl: z.string().url("Must be a valid URL").or(z.literal("")).optional(),
 });
 
 export default function AddItem() {
@@ -43,6 +44,7 @@ export default function AddItem() {
       color: "",
       company: "",
       discount: 0,
+      imageUrl: "",
     },
   });
 
@@ -159,6 +161,23 @@ export default function AddItem() {
                       </FormControl>
                       <FormDescription>
                         Optional discount to apply to this item initially.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="imageUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Image URL</FormLabel>
+                      <FormControl>
+                        <Input placeholder="https://example.com/image.jpg" {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        Link to a product image.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
